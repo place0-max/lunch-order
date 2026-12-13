@@ -21,7 +21,7 @@ function clean(d) {
     notes: str(d.notes),
     fix: d.fix && date(d.fix.date) && Number(d.fix.start) > 0 ? { date: date(d.fix.date), start: Number(d.fix.start) } : null,
     periods: list(d.periods).filter(p => p && date(p.from)).map(p => ({ from: date(p.from), to: date(p.to) || date(p.from), name: str(p.name, 100), kind: p.kind === "hold" ? "hold" : "off" })),
-    specials: list(d.specials).filter(s => s && date(s.from)).map(s => ({ from: date(s.from), to: date(s.to) || date(s.from), name: str(s.name, 100), time: time(s.time), groups: str(s.groups), notes: str(s.notes) })),
+    specials: list(d.specials).filter(s => s && date(s.from)).map(s => ({ from: date(s.from), to: date(s.to) || date(s.from), name: str(s.name, 100), time: time(s.time), groups: str(s.groups), notes: str(s.notes), replace: s.replace !== false })),
     notices: list(d.notices).filter(n => n && n.text).map(n => ({ from: date(n.from), to: date(n.to) || date(n.from), text: str(n.text, 500) })),
     savedAt: new Date().toISOString()
   };

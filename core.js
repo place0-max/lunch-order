@@ -22,7 +22,7 @@ function normalize(d) {
     notes: String(pick("notes", BASE.notes)),
     fix: d.fix !== undefined ? (d.fix && d.fix.date && +d.fix.start > 0 ? { date: d.fix.date, start: +d.fix.start } : null) : BASE.fix,
     periods: (d.periods || BASE.periods || []).filter(p => p && p.from).map(p => ({ from: p.from, to: p.to || p.from, name: p.name || "", kind: p.kind === "hold" ? "hold" : "off" })),
-    specials: (d.specials || BASE.specials || []).filter(s => s && s.from).map(s => ({ from: s.from, to: s.to || s.from, name: s.name || "행사일", time: normTime(s.time) || "", groups: s.groups || "", notes: s.notes || "" })),
+    specials: (d.specials || BASE.specials || []).filter(s => s && s.from).map(s => ({ from: s.from, to: s.to || s.from, name: s.name || "행사일", time: normTime(s.time) || "", groups: s.groups || "", notes: s.notes || "", replace: s.replace !== false })),
     notices: (d.notices || BASE.notices || []).filter(n => n && n.text).map(n => ({ from: n.from || "", to: n.to || n.from || "", text: n.text }))
   };
 }
@@ -57,7 +57,11 @@ function weekInfo(m) {
     if (!found.length) all = false;
     for (const p of found) { if (!ps.includes(p)) ps.push(p); if (p.kind === "hold") hold = true; }
   }
-  return { kind: all ? (hold ? "hold" : "off") : "run", ps };
+  if (all) return { kind: hold ? "hold" : "off", ps };
+  // 그 주 대신 운영하는 행사(신봉컵 등)가 있으면 기본 순번을 한 주 멈춤
+  const ev = S.specials.filter(x => x.replace && x.groups && overlaps(x, m, add(m, 4)));
+  if (ev.length) return { kind: "event", ps, ev };
+  return { kind: "run", ps };
 }
 function startFor(m) {
   const y = schoolYear(m); let base = marchWeek(y), s = 1; const f = S.fix;

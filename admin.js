@@ -55,6 +55,7 @@ function renderSpecials() {
     <label>첫 무리 이동 시각<input type="time" data-k="time" value="${esc(to24(s.time))}"></label>
     <label class="full">순서<textarea data-k="groups" rows="4" placeholder="우선 급식: 3-7, 3-3, 3-6&#10;3학년: 3-1, 3-2, 3-4, 3-5">${esc(s.groups)}</textarea></label>
     <label class="full">이날 안내 문구<textarea data-k="notes" rows="2" placeholder="예: 수요일 분리수거장 13:00~13:10">${esc(s.notes)}</textarea></label>
+    <label class="full chk"><input type="checkbox" data-k="replace"${s.replace !== false ? " checked" : ""}> <span>이 주는 기본 순번표 대신 이 순서로 운영 <small>체크하면 그 주엔 행사 순서만 보이고, 기본 순번은 한 주 멈췄다가 다음 주에 이어져요. 하루만 바뀌고 나머지 날은 기본 순서대로라면 체크를 빼세요.</small></span></label>
     <div class="row full"><button data-fill>그날 기본 순서 불러오기</button><button class="del" data-del>삭제</button></div></div>`).join("") : `<p class="empty">등록된 행사일이 없어요.</p>`;
 }
 function renderNotices() {
@@ -79,7 +80,7 @@ function collect() {
 function peek() {
   L.set(collect());
   const w = L.thisWeek(), nx = L.add(w, 7), a = L.weekInfo(w), b = L.weekInfo(nx);
-  const t = (m, k) => `${L.kd(m)} 주: ` + (k.kind === "off" ? k.ps.map(L.pName).join(", ") : `각 학년 ${L.startFor(m)}반부터`);
+  const t = (m, k) => `${L.kd(m)} 주: ` + (k.kind === "off" ? k.ps.map(L.pName).join(", ") : k.kind === "event" ? k.ev.map(e => e.name).join(", ") + " 순서 (순번 멈춤)" : `각 학년 ${L.startFor(m)}반부터`);
   $("peek").textContent = "미리 보기 · " + t(w, a) + " · " + t(nx, b);
 }
 function mark() { dirty = true; $("msg").className = "msg"; $("msg").textContent = "저장하지 않은 변경 사항이 있어요."; peek(); }
@@ -87,7 +88,7 @@ document.addEventListener("input", e => {
   const it = e.target.closest("[data-list]"), k = e.target.dataset.k;
   if (it && k) {
     const row = D[it.dataset.list][+it.dataset.i];
-    row[k] = e.target.value;
+    row[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
     if (it.dataset.list !== "notices" && k === "from" && (!row.to || row.to < row.from) && it.dataset.list === "periods") { row.to = row.from; it.querySelector('[data-k="to"]').value = row.from; }
   }
   if (!$("editor").hidden) mark();
@@ -110,7 +111,7 @@ document.addEventListener("click", e => {
 });
 function confirmDel(row) { const filled = Object.values(row).some(v => v); return !filled || window.confirm("이 줄을 지울까요?"); }
 $("addPeriod").onclick = () => { D.periods.push({ from: "", to: "", name: "", kind: "off" }); renderPeriods(); };
-$("addSpecial").onclick = () => { D.specials.push({ from: "", to: "", name: "", time: "", groups: "", notes: "" }); renderSpecials(); };
+$("addSpecial").onclick = () => { D.specials.push({ from: "", to: "", name: "", time: "", groups: "", notes: "", replace: true }); renderSpecials(); };
 $("addNotice").onclick = () => { D.notices.push({ from: "", to: "", text: "" }); renderNotices(); };
 
 /* ── 저장 ── */

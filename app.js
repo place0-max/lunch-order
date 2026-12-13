@@ -19,7 +19,7 @@ function todaySpecials(m) {
 let showRegular = false;
 function specialHTML(s, i, main) {
   const g = L.timed(L.parseGroups(s.groups), L.spTime(s));
-  return `<div class="sheet sp"${main ? ' style="margin-top:0"' : ""}><div class="title"><b><span class="badge">${main ? "오늘 행사일" : "행사일"}</span>${esc(s.name)}</b><span>${esc(L.rangeText(s))} · 이날은 아래 순서</span></div>`
+  return `<div class="sheet sp"${main ? ' style="margin-top:0"' : ""}><div class="title"><b><span class="badge">${main ? "이번 주 행사" : "행사일"}</span>${esc(s.name)}</b><span>${esc(L.rangeText(s))} · 이날은 아래 순서</span></div>`
     + (s.notes ? `<p class="notes">${esc(s.notes)}</p>` : "")
     + (g.length ? g.map(groupHTML).join("") + `<div class="row"><button data-sp="${i}">이날 부착용 인쇄</button></div>` : "") + `</div>`;
 }
@@ -27,12 +27,13 @@ function render() {
   const S = L.S, m = cur, fri = L.add(m, 4), w = L.weekInfo(m);
   $("range").textContent = L.kfull(m) + " ~ " + L.kd(fri) + (+m === +L.thisWeek() ? " · 이번 주" : "");
   let h = "";
-  const ws = L.weekSpecials(m), now = todaySpecials(m);
+  const ws = L.weekSpecials(m), now = w.kind === "event" ? w.ev : todaySpecials(m);
   if (now.length) {
     h += now.map(s => specialHTML(s, ws.indexOf(s), true)).join("");
-    h += `<div class="row"><button id="toggleReg">${showRegular ? "이번 주 기본 순서 숨기기" : "이번 주 기본 순서도 보기"}</button></div>`;
+    if (w.kind === "event") h += `<p class="pnote" style="margin-top:12px">이번 주는 ${esc(now.map(x => x.name).join(", "))} 순서로 운영해요. 기본 순번은 한 주 멈췄다가 다음 주에 이어서 진행돼요.</p>`;
+    else h += `<div class="row"><button id="toggleReg">${showRegular ? "이번 주 기본 순서 숨기기" : "이번 주 기본 순서도 보기"}</button></div>`;
   }
-  if (now.length && !showRegular) {
+  if (now.length && (!showRegular || w.kind === "event")) {
     /* 오늘은 행사 순서만 */
   } else if (w.kind === "off") {
     h += `<div class="sheet off"><b>${esc(w.ps.map(L.pName).join(", "))}</b><span class="foot">${esc(w.ps.map(L.rangeText).join(", "))} · 급식 순서가 없는 주예요. 다음 급식 주에 이어서 진행돼요.</span></div>`;
@@ -46,11 +47,11 @@ function render() {
   ws.forEach((s, i) => { if (!now.includes(s)) h += specialHTML(s, i, false); });
   $("sheets").innerHTML = h;
   const tg = $("toggleReg"); if (tg) tg.onclick = () => { showRegular = !showRegular; render(); };
-  $("pr").textContent = now.length && !showRegular ? "오늘 행사 순서 인쇄 (A4 가로)" : "부착용 인쇄 (A4 가로)";
+  $("pr").textContent = w.kind === "event" ? "행사 순서 인쇄 (A4 가로)" : now.length && !showRegular ? "오늘 행사 순서 인쇄 (A4 가로)" : "부착용 인쇄 (A4 가로)";
   let a = "";
   for (let i = -1; i < 7; i++) {
     const x = L.add(L.thisWeek(), i * 7), k = L.weekInfo(x);
-    a += `<button data-w="${L.ymd(x)}" class="${+x === +m ? "now" : ""}"><b>${esc(L.kd(x))} 주</b><br><small>${k.kind === "off" ? esc(k.ps.map(L.pName).join(", ")) : (k.kind === "hold" ? "순서 유지 · " : "") + "각 학년 " + L.startFor(x) + "반부터"}${L.weekSpecials(x).length ? " · 행사일" : ""}</small></button>`;
+    a += `<button data-w="${L.ymd(x)}" class="${+x === +m ? "now" : ""}"><b>${esc(L.kd(x))} 주</b><br><small>${k.kind === "off" ? esc(k.ps.map(L.pName).join(", ")) : k.kind === "event" ? esc(k.ev.map(e => e.name).join(", ")) + " (순번 멈춤)" : (k.kind === "hold" ? "순서 유지 · " : "") + "각 학년 " + L.startFor(x) + "반부터"}${L.weekSpecials(x).length ? " · 행사일" : ""}</small></button>`;
   }
   $("ahead").innerHTML = a;
   $("txt").textContent = announce(m);
@@ -62,6 +63,8 @@ function specialText(s) {
   return t.trim();
 }
 function announce(m) {
+  const wk = L.weekInfo(m);
+  if (wk.kind === "event") return wk.ev.map(specialText).join("\n\n");
   const now = todaySpecials(m);
   if (now.length && !showRegular) return now.map(specialText).join("\n\n");
   const S = L.S, fri = L.add(m, 4), w = L.weekInfo(m);
@@ -108,8 +111,8 @@ function printSpecial(s) {
   printPoster(posterHTML(`[ ${L.gradeTitle()}학년 ] ${s.name} 급식 순서 안내`, `일시: ${L.pd(s.from).getFullYear()}. ${L.rangeText(s)} ${L.spTime(s)} ~`, s.notes || "", L.timed(L.parseGroups(s.groups), L.spTime(s))));
 }
 $("pr").onclick = () => {
-  const m = cur, w = L.weekInfo(m), now = todaySpecials(m);
-  if (now.length && !showRegular) return printSpecial(now[0]);
+  const m = cur, w = L.weekInfo(m), now = w.kind === "event" ? w.ev : todaySpecials(m);
+  if (now.length && (!showRegular || w.kind === "event")) return printSpecial(now[0]);
   if (w.kind === "off") return say("급식 순서가 없는 주예요.");
   const ex = L.extraNotes(m, w);
   printPoster(posterHTML(`[ ${L.gradeTitle()}학년 ] 급식 순서 안내`, `실시일시: ${L.kfull(m)} ~ ${L.kfull(L.add(m, 4))}`, L.S.notes + (ex ? "\n" + ex : ""), L.timed(L.regular(m), L.S.startTime)));
