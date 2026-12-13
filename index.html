@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>급식 순서 안내</title>
+<meta name="description" content="학년별 급식 순서와 반별 이동 시각을 주마다 자동으로 보여 주는 안내 페이지">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#141312);--paper:light-dark(#ffffff,#1e1c1a);--ink:light-dark(#1b1d21,#f1ede6);--mute:light-dark(#5d6168,#b3ada4);--line:light-dark(#d9d4ca,#3a3633);--red:light-dark(#d8432a,#ff7a5c);--hi:light-dark(#fff1b8,#4a3f12);--soft:light-dark(#fbeae5,#3a221c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(16px,3vw,40px) max(4vw,14px) 60px}
+h1{font-size:clamp(26px,4.4vw,42px);line-height:1.1;margin:0}
+h2{font-size:21px;margin:0 0 12px}
+.nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0}
+button{font:inherit;font-size:16px;min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.range{font-size:19px;font-weight:700;margin-right:auto}
+.sheet{background:var(--paper);border:1.5px solid var(--line);border-radius:16px;padding:clamp(16px,3vw,32px);box-shadow:0 10px 30px -18px #0005}
+.sheet.sp{border:2.5px solid var(--red);margin-top:16px}
+.title{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;align-items:baseline;border-bottom:2px solid var(--ink);padding-bottom:10px;margin-bottom:14px}
+.title b{font-size:clamp(20px,3vw,28px)}
+.title span{color:var(--mute);font-weight:600}
+.notes{white-space:pre-line;color:var(--mute);margin:0 0 16px}
+.grp{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;align-items:center;padding:10px 0;border-top:1px dashed var(--line)}
+.grp:first-of-type{border-top:0}
+.gl{font-weight:700;font-size:18px;line-height:1.25}
+.gl small{display:block;font-weight:400;font-size:14px;color:var(--mute);white-space:nowrap}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.c{border:1.5px solid var(--line);border-radius:10px;text-align:center;padding:6px 2px 4px}
+.c b{display:block;font-size:24px;line-height:1.1}
+.c i{font-style:normal;font-size:15px;font-weight:600;color:var(--mute);white-space:nowrap}
+.c.first{background:var(--hi);border-color:transparent}
+.badge{display:inline-block;background:var(--red);color:#fff;border-radius:999px;padding:2px 12px;font-size:14px;font-weight:700;margin-right:8px;vertical-align:middle}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.msg{color:var(--red);font-weight:600;min-height:1.5em;margin-top:8px}
+.sec{margin-top:28px}
+.ahead{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.ahead button{text-align:left;line-height:1.35;padding:10px 14px}
+.ahead small{color:var(--mute)}
+.ahead .now{border-color:var(--red);border-width:2.5px}
+pre.copy{white-space:pre-wrap;background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:14px;margin:0;font:inherit;font-size:15px}
+.off{text-align:center;padding:30px 10px}.off b{display:block;font-size:26px;margin-bottom:6px}
+.pnote{background:var(--soft);border-radius:10px;padding:8px 12px;margin:0 0 14px;font-weight:600;white-space:pre-line}
+.foot{color:var(--mute);font-size:14px;margin-top:10px}
+.src{font-size:14px;color:var(--mute);margin-top:6px}
+.src.warn{color:var(--red);font-weight:600}
+#poster{display:none}
+@media(max-width:600px){.grp{grid-template-columns:1fr}.cells{grid-template-columns:repeat(4,minmax(0,1fr))}.range{width:100%}}
+
+/* ── 인쇄: 부착용 A4 가로 ── */
+@media print{
+  @page{size:A4 landscape;margin:12mm}
+  html,body{background:#fff!important;color:#000!important}
+  .wrap{display:none!important}
+  #poster{display:block!important;font-family:"Malgun Gothic","Apple SD Gothic Neo","IBM Plex Sans KR",sans-serif;color:#000}
+  #poster h1{text-align:center;font-size:38pt;margin:4mm 0 8mm;border:3px double #000;padding:6mm}
+  #poster .w{font-size:20pt;font-weight:700;margin:0 0 4mm}
+  #poster .n{font-size:16pt;white-space:pre-line;margin:0 0 6mm}
+  #poster table{width:100%;border-collapse:collapse;table-layout:fixed}
+  #poster td{border:1.5px solid #000;text-align:center;padding:2.5mm 0;font-size:15pt;line-height:1.15;overflow:hidden}
+  #poster tr.g td{font-size:17pt;font-weight:700;padding:4mm 0}
+  #poster tr.t td{background:#eee;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #poster tr.k td{font-size:26pt;font-weight:700;padding:12mm 0;white-space:nowrap}
+  #poster tr.k td.f{font-size:16pt}
+  #poster td.f{background:#FFD54F!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #poster td.h{width:8%;font-size:13pt!important;font-weight:700}
+  #poster td.gap{border-top:0;border-bottom:0;width:2%;font-size:16pt;background:#fff!important}
+  #poster tr.t td{padding:4mm 0}
+  #poster .x{font-size:13pt;margin-top:5mm}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>급식 순서 안내</h1>
+  <div class="nav">
+    <div class="range" id="range">불러오는 중…</div>
+    <button id="prev" aria-label="이전 주">◀ 이전 주</button>
+    <button id="today">이번 주</button>
+    <button id="next" aria-label="다음 주">다음 주 ▶</button>
+  </div>
+  <div id="sheets"></div>
+  <div class="row">
+    <button class="pri" id="cp">담임 안내 문구 복사</button>
+    <button id="pr">부착용 인쇄 (A4 가로)</button>
+  </div>
+  <div class="msg" id="msg" role="status"></div>
+  <div class="src" id="src"></div>
+
+  <div class="sec"><h2>앞으로의 순서</h2><div class="ahead" id="ahead"></div></div>
+  <div class="sec"><h2>메신저용 안내 문구</h2><pre class="copy" id="txt"></pre></div>
+  <p class="foot">순서는 3월 첫 주에 각 학년 1반부터 시작해, 방학 주를 빼고 매주 한 칸씩 자동으로 바뀌어요. 노란 칸이 그 학년에서 가장 먼저 가는 반이에요. 토·일요일에는 다음 주 순서를 먼저 보여 줘요.</p>
+</div>
+<div id="poster" aria-hidden="true"></div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
