@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>급식 순서 관리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#141312);--paper:light-dark(#ffffff,#1e1c1a);--ink:light-dark(#1b1d21,#f1ede6);--mute:light-dark(#5d6168,#b3ada4);--line:light-dark(#d9d4ca,#3a3633);--red:light-dark(#d8432a,#ff7a5c);--hi:light-dark(#fff1b8,#4a3f12);--ok:light-dark(#1d7a46,#6fd39a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:clamp(16px,3vw,40px) max(4vw,14px) 120px}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.1;margin:0}
+.top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.top a{color:var(--mute)}
+.card{background:var(--paper);border:1.5px solid var(--line);border-radius:16px;padding:clamp(14px,2.5vw,26px);margin-top:18px}
+.step{display:flex;gap:10px;align-items:center;margin:0 0 6px}.step b{flex:none;background:var(--ink);color:var(--paper);border-radius:999px;width:30px;height:30px;display:grid;place-items:center;font-size:15px}.step h2{margin:0;font-size:21px}
+.help{color:var(--mute);margin:0 0 12px}
+button{font:inherit;font-size:16px;min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+button.del{color:var(--red);border-color:transparent;background:transparent}
+label{display:block;font-weight:600;font-size:14px}
+label small{display:block;font-weight:400;color:var(--mute)}
+input,textarea,select{font:inherit;font-size:16px;width:100%;margin-top:4px;padding:8px 10px;border-radius:9px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);min-height:44px}
+textarea{min-height:90px;line-height:1.5}
+.item{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}
+.item.sp{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.full{grid-column:1/-1}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.empty{color:var(--mute);margin:0 0 10px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--paper);border-top:1.5px solid var(--line);padding:10px max(4vw,14px);display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;box-shadow:0 -8px 24px -18px #0006}
+.msg{font-weight:600;color:var(--red)}
+.msg.ok{color:var(--ok)}
+.lock{max-width:420px}
+.peek{background:var(--hi);border-radius:10px;padding:8px 12px;margin:0 0 4px;font-weight:600}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>급식 순서 관리</h1><a href="./">← 안내 화면으로</a></div>
+
+  <div class="card lock" id="lock">
+    <div class="step"><h2>관리자 비밀번호</h2></div>
+    <p class="help">Netlify에 정해 둔 관리자 비밀번호를 넣어 주세요.</p>
+    <form id="lockForm" class="row">
+      <input type="password" id="pw" autocomplete="current-password" style="flex:1 1 200px" aria-label="관리자 비밀번호">
+      <button class="pri" type="submit">들어가기</button>
+    </form>
+    <p class="msg" id="lockMsg" role="status"></p>
+  </div>
+
+  <div id="editor" hidden>
+    <p class="peek" id="peek"></p>
+
+    <div class="card">
+      <div class="step"><b>1</b><h2>방학과 쉬는 기간</h2></div>
+      <p class="help">방학·재량휴업일은 "급식 없음", 급식은 하지만 순서를 그대로 둘 주(시험 주 등)는 "순서 유지"로 넣으세요. 월~금이 모두 이 기간에 들어가는 주만 순서가 멈춰요.</p>
+      <div id="periods"></div>
+      <button id="addPeriod">+ 기간 추가</button>
+    </div>
+
+    <div class="card">
+      <div class="step"><b>2</b><h2>행사일 순서 (신봉컵 등)</h2></div>
+      <p class="help">날짜를 넣고 <b>그날 기본 순서 불러오기</b>를 누른 다음, 순서만 바꾸세요. 한 줄이 한 무리예요. 예) <code>우선 급식: 3-7, 3-3, 3-6</code> · 무리 사이엔 1분이 자동으로 비워져요.</p>
+      <div id="specials"></div>
+      <button id="addSpecial">+ 행사일 추가</button>
+    </div>
+
+    <div class="card">
+      <div class="step"><b>3</b><h2>공지</h2></div>
+      <p class="help">그 기간의 순번표 위에 한 줄로 붙어요. 날짜를 비우면 늘 보여요.</p>
+      <div id="notices"></div>
+      <button id="addNotice">+ 공지 추가</button>
+    </div>
+
+    <div class="card">
+      <div class="step"><b>4</b><h2>자세한 설정</h2></div>
+      <p class="help">보통은 바꿀 필요가 없어요.</p>
+      <div class="form">
+        <label>학년별 반 수<input type="number" id="fClasses" min="1" max="20"></label>
+        <label>학년 순서 <small>먼저 가는 학년부터, 쉼표로</small><input id="fGrades"></label>
+        <label>첫 반 이동 시각<input type="time" id="fTime"></label>
+        <label>매주 시작 반 변화<select id="fDir"><option value="1">한 칸씩 뒤로 (1반→2반→3반)</option><option value="-1">한 칸씩 앞으로 (1반→7반→6반)</option></select></label>
+        <label class="full">순번표 위 안내 문구<textarea id="fNotes"></textarea></label>
+        <label>올해만 맞추기: 이 주는 <small>계산이 실제와 다를 때만. 다음 3월엔 다시 1반부터 자동 시작</small><input type="date" id="fFixD"></label>
+        <label>…각 학년 몇 반부터 <small>비워 두면 맞추기를 쓰지 않아요</small><input type="number" id="fFixS" min="1" max="20"></label>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="bar" id="bar" hidden>
+  <span class="msg" id="msg" role="status"></span>
+  <button class="pri" id="save">저장하기</button>
+</div>
+
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
